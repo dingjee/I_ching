@@ -1,149 +1,139 @@
-<script lang="ts">
-/* eslint-disable @typescript-eslint/no-unused-vars */
-import { RouterLink, RouterView } from "vue-router";
-import { navs } from "./services/Yijing";
+<script setup lang="ts">
+import { computed, onMounted, ref } from "vue";
+import { copy, locale } from "./i18n";
+import { drawHexagram, flipLine, type Hexagram } from "./yijing";
 
-export default {
-  data() {
-    return {
-      isMobile: false,
-      isMenuVisible: true,
-      navs,
-    };
-  },
-  methods: {
-    toggleMenu() {
-      this.isMenuVisible = !this.isMenuVisible;
-    },
-    checkViewport() {
-      const mediaQuery = window.matchMedia("(max-width: 375px)");
-      this.isMobile = mediaQuery.matches;
-      this.isMenuVisible = !this.isMobile;
-    },
-  },
-  created() {
-    this.checkViewport();
-  },
-};
+const hexagram = ref<Hexagram>();
+const activeLine = ref<number>();
+const pending = ref(false);
+const failed = ref(false);
+const announcement = ref("");
+const ordinal = new Intl.NumberFormat(locale, { minimumIntegerDigits: 2 });
+const displayLines = computed(() =>
+  hexagram.value?.lines.map((line, position) => ({ ...line, position })).reverse() ?? [],
+);
+
+async function update(position?: number) {
+  if (pending.value) return;
+
+  const current = hexagram.value;
+  pending.value = true;
+  failed.value = false;
+
+  try {
+    if (position === undefined || !current) {
+      const next = await drawHexagram(current?.pattern);
+      hexagram.value = next;
+      activeLine.value = undefined;
+      announcement.value = copy.drawn(next.name);
+    } else {
+      const next = await flipLine(current.pattern, position);
+      hexagram.value = next;
+      activeLine.value = position;
+      announcement.value = copy.changed(
+        next.name,
+        copy.linePositions[position],
+        next.lines[position].yang ? copy.yang : copy.yin,
+      );
+    }
+  } catch (error) {
+    console.error(error);
+    failed.value = true;
+  } finally {
+    pending.value = false;
+  }
+}
+
+onMounted(() => update());
 </script>
 
 <template>
-  <header>
-    <nav>
-      <button @click="toggleMenu" class="menu-button" aria-label="Toggle menu">
-        <svg
-          xmlns="http://www.w3.org/2000/svg"
-          width="20"
-          height="20"
-          fill="currentColor"
-          class="bi bi-list"
-          viewBox="0 0 16 16"
-        >
-          <path
-            fill-rule="evenodd"
-            d="M2.5 12.5A.5.5 0 0 1 2 12V11a.5.5 0 0 1 .5-.5h11a.5.5 0 0 1 .5.5v1a.5.5 0 0 1-.5.5h-11zm0-5A.5.5 0 0 1 2 7V6a.5.5 0 0 1 .5-.5h11a.5.5 0 0 1 .5.5v1a.5.5 0 0 1-.5.5h-11zm0-5A.5.5 0 0 1 2 2V1a.5.5 0 0 1 .5-.5h11a.5.5 0 0 1 .5.5v1a.5.5 0 0 1-.5.5h-11z"
-          />
-        </svg>
-      </button>
-      <div class="menu" v-show="isMenuVisible">
-        <RouterLink
-          v-for="n in navs"
-          class="nav-link"
-          :to="n.url"
-          v-bind:key="n.title"
-        >
-          {{ n.title }}
-        </RouterLink>
+  <header class="masthead">
+    <div class="frame masthead-inner">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">
+          <i></i><i></i><i></i><i></i><i></i><i></i>
+        </span>
+        <span>{{ copy.title }}</span>
       </div>
-    </nav>
+      <button class="draw-button" type="button" :aria-disabled="pending" @click="update()">
+        <span class="draw-icon" aria-hidden="true">↻</span>
+        {{ failed && !hexagram ? copy.retry : copy.draw }}
+      </button>
+    </div>
   </header>
 
-  <main>
-    <RouterView :key="$route.path" />
+  <main class="frame main" :aria-busy="pending">
+    <p v-if="failed" class="status" role="alert">{{ copy.error }}</p>
+    <p v-else-if="!hexagram" class="status" role="status">{{ copy.loading }}</p>
+    <div v-if="hexagram" class="reading">
+      <section class="diagram-card" aria-labelledby="hexagram-title">
+        <div class="ordinal">{{ copy.ordinal(ordinal.format(hexagram.ordinal)) }}</div>
+        <h1 id="hexagram-title">{{ hexagram.name }}</h1>
+        <div class="trigrams">
+          <span><small>{{ copy.upper }}</small>{{ hexagram.upper.name }} · {{ hexagram.upper.alias }}</span>
+          <span><small>{{ copy.lower }}</small>{{ hexagram.lower.name }} · {{ hexagram.lower.alias }}</span>
+        </div>
+
+        <div class="lines" role="group" :aria-label="copy.diagramHint">
+          <button
+            v-for="line in displayLines"
+            :key="line.position"
+            class="line-button"
+            :class="{ 'trigram-start': line.position === 2, active: line.position === activeLine }"
+            type="button"
+            :aria-disabled="pending"
+            :aria-label="copy.flip(copy.linePositions[line.position], line.yang ? copy.yang : copy.yin, line.yang ? copy.yin : copy.yang)"
+            @click="update(line.position)"
+          >
+            <span class="line-position" aria-hidden="true">{{ copy.linePositions[line.position] }}</span>
+            <span class="line-shape" :class="{ yang: line.yang }" aria-hidden="true"><i></i><i></i></span>
+            <span class="polarity" aria-hidden="true">{{ line.yang ? copy.yang : copy.yin }}</span>
+          </button>
+        </div>
+        <p class="diagram-hint">{{ copy.diagramHint }}</p>
+      </section>
+
+      <article class="text">
+        <section class="judgment" aria-labelledby="gua-text">
+          <h2 id="gua-text">{{ copy.guaText }}</h2>
+          <dl>
+            <div class="passage judgment-main">
+              <dt>{{ copy.judgment }}</dt>
+              <dd>{{ hexagram.judgment }}</dd>
+            </div>
+            <div class="passage">
+              <dt>{{ copy.commentary }}</dt>
+              <dd>{{ hexagram.commentary }}</dd>
+            </div>
+            <div class="passage">
+              <dt>{{ copy.image }}</dt>
+              <dd>{{ hexagram.image }}</dd>
+            </div>
+          </dl>
+        </section>
+
+        <section class="line-text" aria-labelledby="line-text">
+          <h2 id="line-text">{{ copy.lineText }}</h2>
+          <dl>
+            <div
+              v-for="(line, position) in hexagram.lines"
+              :key="position"
+              class="passage"
+              :class="{ active: activeLine === position }"
+            >
+              <dt>{{ line.passage.text }}</dt>
+              <dd><span class="passage-label">{{ copy.lineImage }}</span>{{ line.passage.image }}</dd>
+            </div>
+            <div v-if="hexagram.extra" class="passage">
+              <dt>{{ hexagram.extra.text }}</dt>
+              <dd><span class="passage-label">{{ copy.lineImage }}</span>{{ hexagram.extra.image }}</dd>
+            </div>
+          </dl>
+        </section>
+      </article>
+    </div>
   </main>
 
-  <hr />
-  <footer class="footer">
-    <p>
-      <span>© 2012-present HaishengWu </span>
-      <RouterLink class="help-item" to="/help">帮助</RouterLink>
-      <RouterLink class="help-item" to="/sponsor">打赏</RouterLink>
-    </p>
-  </footer>
+  <p class="visually-hidden" role="status">{{ announcement }}</p>
 </template>
-
-<style scoped>
-header {
-  line-height: 1.5;
-  max-height: 100vh;
-  position: fixed;
-  right: 0;
-  left: 0;
-  top: 0;
-  z-index: 1080;
-}
-
-.menu-button {
-  display: none;
-  width: 30px;
-  height: 30px;
-  padding: 5px 0 0;
-  background-color: #d1d9e0;
-  border: 0;
-  border-radius: 5px;
-  margin-left: 5px;
-}
-
-.menu {
-  display: flex;
-  justify-content: center;
-}
-
-nav {
-  text-align: center;
-  background-color: var(--color-black-mo);
-  color: #fff;
-  padding: 15px 0;
-}
-
-nav a,
-nav a.router-link-exact-active {
-  color: #fff;
-}
-
-nav a.router-link-exact-active:hover {
-  background-color: transparent;
-}
-
-nav a {
-  display: inline-block;
-  padding: 0 0.3rem;
-  text-decoration: none;
-  font-weight: 600;
-}
-
-main {
-  margin-top: 45px;
-}
-
-hr {
-  margin: 1rem 0;
-}
-
-footer {
-  font-size: 11pt;
-}
-
-footer .help-item {
-  margin-right: 5px;
-}
-
-@media (max-width: 375px) {
-  nav {
-    padding: 5px 0;
-  }
-  .menu-button {
-    display: block;
-  }
-}
-</style>

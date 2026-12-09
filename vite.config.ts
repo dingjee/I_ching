@@ -1,27 +1,19 @@
-import { fileURLToPath, URL } from "node:url";
-
-import { defineConfig, splitVendorChunkPlugin } from "vite";
 import vue from "@vitejs/plugin-vue";
-import vueJsx from "@vitejs/plugin-vue-jsx";
+import { defineConfig } from "vite";
 
-// https://vitejs.dev/config/
+const host = process.env.TAURI_DEV_HOST;
+
 export default defineConfig({
-  plugins: [vue(), vueJsx(), splitVendorChunkPlugin()],
-  resolve: {
-    alias: {
-      "@": fileURLToPath(new URL("./src", import.meta.url)),
-    },
+  plugins: [vue()],
+  clearScreen: false,
+  server: {
+    port: 1420,
+    strictPort: true,
+    host: host || "localhost",
+    hmr: host ? { host, port: 1421, protocol: "ws" } : undefined,
+    watch: { ignored: ["**/src-tauri/**"] },
   },
   build: {
-    rollupOptions: {
-      output: {
-        manualChunks: (moduelId) => {
-          if (moduelId.indexOf("node_modules/@freizl/yijing") > 0) {
-            return "vender-yijing";
-          }
-          return undefined;
-        },
-      },
-    },
+    target: ["safari15", "chrome105", "edge105", "firefox105"],
   },
 });

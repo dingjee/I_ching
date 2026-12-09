@@ -1,38 +1,27 @@
 {
   "name": "duyijing",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "private": true,
   "type": "module",
+  "packageManager": "bun@1.4.4",
   "scripts": {
-    "dev": "vite",
-    "build": "npm run type-check && npm run lint && npm run build-only",
-    "preview": "vite preview",
-    "test:e2e": "playwright test",
-    "test:e2e:dev": "playwright test --ui",
-    "build-only": "vite build",
-    "type-check": "vue-tsc --noEmit -p tsconfig.app.json --composite false",
-    "lint": "eslint ."
+    "dev": "bun --bun vite",
+    "build": "bun run type-check && bun --bun vite build",
+    "preview": "bun --bun vite preview",
+    "type-check": "vue-tsc --noEmit",
+    "tauri": "bun ./node_modules/@tauri-apps/cli/tauri.js",
+    "test:e2e": "playwright test"
   },
   "dependencies": {
-    "@freizl/yijing": "^2.1.0",
-    "vue": "^3.2.45",
-    "vue-router": "^4.1.6"
+    "@tauri-apps/api": "^2.13.0",
+    "vue": "^3.5.47"
   },
   "devDependencies": {
-    "@eslint/js": "^9.9.1",
     "@playwright/test": "^1.56.1",
-    "@tsconfig/node20": "^20.1.2",
+    "@tauri-apps/cli": "^2.13.0",
     "@types/node": "^24.5.0",
-    "@vitejs/plugin-vue": "^5.0.4",
-    "@vitejs/plugin-vue-jsx": "^4.0.0",
-    "@vue/eslint-config-prettier": "^10.2.0",
-    "@vue/tsconfig": "^0.7.0",
-    "eslint": "^9.9.1",
-    "eslint-plugin-vue": "^9.27.0",
-    "globals": "^16.0.0",
-    "prettier": "^3.0.1",
-    "typescript": "^5.1.6",
-    "typescript-eslint": "^8.3.0",
+    "@vitejs/plugin-vue": "^5.2.4",
+    "typescript": "~5.9.3",
     "vite": "^6.4.1",
     "vue-tsc": "^3.0.7"
   }
