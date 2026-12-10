@@ -1,6 +1,24 @@
-# 读易经
+# I Ching
 
-打开应用随机显示一卦。点击任一爻可切换阴阳，卦名、上下卦、卦辞、彖传、大象、爻辞和小象随之更新。乾、坤另附用九、用六。「换一卦」从其余六十三卦中随机抽取。应用内置简体中文《周易》语料，可离线阅读。
+打开应用随机显示一卦。点击任一爻可切换阴阳，卦名、上下卦、卦辞、彖传、大象、爻辞和小象随之更新。乾、坤另附用九、用六。「换一卦」从其余六十三卦中随机抽取。
+
+应用内置简体中文、繁体中文和英文，可离线阅读。首次启动采用系统偏好中首个支持的语言，其余情况默认简体中文。可在页首切换阅读语言，当前卦和已选爻位随之保留，语言偏好会在下次打开时沿用。
+
+## 语料版本
+
+### 繁体中文
+
+- **内置版本**采用宋朱熹《周易本義》经传原文，依据 Ruism.org 对清雍正内府覆刊宋咸淳本的校勘转录。保留底本的异体字和文字异读，收录六十四卦的卦辞、爻辞、彖、大象和小象，并按爻位分段。转录来源将这部分标为公有领域。[国立中央图书馆馆藏著录](https://catalog.digitalarchives.tw/item/00/08/61/ca.html) · [转录版本及校记](https://ruism.org/sources#ed-classic-of-changes)
+- **对照版本**《周易正義》为王弼、韩康伯注，孔颖达疏。中国哲学书电子化计划提供武英殿《十三經注疏》本影印和数字文本，可供核对传本异文。[《周易》底本说明](https://ctext.org/book-of-changes/zh)
+
+### 英文
+
+- **内置版本**采用理雅各（James Legge）1882 年公有领域初版 *The Yî King*，由牛津 Clarendon Press 出版，属 *The Sacred Books of the East* 第 16 卷。卦辞和爻辞取自正文，彖传取自附录 I，大象和小象取自附录 II。文本以 Ruism.org 校对转录为基础，小象按照原版爻号合并同爻段落。界面卦名采用现代汉语拼音，译文保留理雅各的旧式拼法，排版统一为纯文本。[1882 年初版影印](https://archive.org/details/sacredbooksofchi16conf) · [转录版本及校记](https://ruism.org/sources#ed-classic-of-changes)
+- **参考译本**包括 Wilhelm–Baynes 的经典英译、Richard Rutt 从青铜时代背景出发的译注、John Minford 从占筮和义理两个角度解读的译注。这三种译本仅作调研参考。[Princeton University Press](https://press.princeton.edu/books/paperback/9780691284576/the-i-ching-or-book-of-changes) · [Routledge](https://www.routledge.com/The-Book-of-Changes-Zhouyi-A-Bronze-Age-Document/Rutt/p/book/9780700704675) · [Penguin](https://www.penguinrandomhouse.com/books/294076/i-ching-by-translated-with-an-introduction-and-commentary-by-john-minford/9780698153837/)
+
+### 简体中文
+
+简体语料沿用旧项目的 `@freizl/yijing 2.1.0`，授权文件随数据保留。大有九二的爻辞已按《周易传义合订》校正。各版本沿用相同的六爻编码和卦序。[原数据仓库](https://github.com/freizl/yijing) · [《周易传义合订》](https://ctext.org/wiki.pl?chapter=821772&if=gb&remap=gb)
 
 ## 开发与打包
 
@@ -37,7 +55,7 @@ rustup target add aarch64-apple-ios aarch64-apple-ios-sim
 bun run tauri ios dev
 ```
 
-Intel Mac 模拟器使用 `x86_64-apple-ios`。仓库包含 Xcode 工程。iOS 使用 `Duyijing` 作为包和可执行文件名，以兼容模拟器的 WebKit 初始化。主屏幕仍显示「读易经」。
+Intel Mac 模拟器使用 `x86_64-apple-ios`。仓库包含 Xcode 工程。iOS 主屏幕显示「I Ching」，包和可执行文件使用 `Duyijing`，以兼容模拟器的 WebKit 初始化。
 
 在 Apple Silicon 上构建免签名模拟器归档：
 
@@ -55,10 +73,6 @@ bun run tauri ios build --target aarch64-sim --no-sign --archive-only
 - `src-tauri/src/` 是 Tauri 入口，连接界面与 Rust 命令。
 - `src-tauri/crates/yijing/` 是独立 Rust 核心，包含随机起卦、变爻和语料查询。数据和命令的爻位按初爻至上爻排序，卦图从上爻往下绘制。
 - `src-tauri/gen/apple/` 是 iOS 的 Xcode 工程。
-
-扩充繁体中文和英文时，在 Rust 核心的 `data/` 下添加对应语料和 `Locale` 分支，并在界面文案模块添加同语种文案。各语种沿用相同的六爻编码和卦序。
-
-简体语料沿用旧项目的 [@freizl/yijing 2.1.0](https://github.com/freizl/yijing)，授权文件随数据保留。大有九二的爻辞已按 [《周易传义合订》](https://ctext.org/wiki.pl?chapter=821772&if=gb&remap=gb) 校正。
 
 ## 检查
 

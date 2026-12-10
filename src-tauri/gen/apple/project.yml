@@ -45,7 +45,8 @@ targets:
     info:
       path: duyijing_iOS/Info.plist
       properties:
-        CFBundleDisplayName: 读易经
+        CFBundleDisplayName: I Ching
+        CFBundleName: I Ching
         LSRequiresIPhoneOS: true
         UIUserInterfaceStyle: Light
         UILaunchStoryboardName: LaunchScreen

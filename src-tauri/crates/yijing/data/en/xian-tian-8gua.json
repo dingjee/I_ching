@@ -1,0 +1,42 @@
+[
+  {
+    "id": "111",
+    "name": "Qián",
+    "alias": "Heaven"
+  },
+  {
+    "id": "110",
+    "name": "Duì",
+    "alias": "Lake"
+  },
+  {
+    "id": "101",
+    "name": "Lí",
+    "alias": "Fire"
+  },
+  {
+    "id": "100",
+    "name": "Zhèn",
+    "alias": "Thunder"
+  },
+  {
+    "id": "011",
+    "name": "Xùn",
+    "alias": "Wind"
+  },
+  {
+    "id": "010",
+    "name": "Kǎn",
+    "alias": "Water"
+  },
+  {
+    "id": "001",
+    "name": "Gèn",
+    "alias": "Mountain"
+  },
+  {
+    "id": "000",
+    "name": "Kūn",
+    "alias": "Earth"
+  }
+]

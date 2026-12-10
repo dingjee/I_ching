@@ -1,5 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
-import { locale } from "./i18n";
+import type { Locale } from "./i18n";
 
 interface Trigram {
   name: string;
@@ -30,10 +30,14 @@ export interface Hexagram {
   extra: Passage | null;
 }
 
-export function drawHexagram(current?: string) {
+export function readHexagram(locale: Locale, pattern: string) {
+  return invoke<Hexagram>("read_hexagram", { locale, pattern });
+}
+
+export function drawHexagram(locale: Locale, current?: string) {
   return invoke<Hexagram>("draw_hexagram", { locale, current: current ?? null });
 }
 
-export function flipLine(pattern: string, position: number) {
+export function flipLine(locale: Locale, pattern: string, position: number) {
   return invoke<Hexagram>("flip_line", { locale, pattern, position });
 }

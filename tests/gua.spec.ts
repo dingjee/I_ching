@@ -1,10 +1,20 @@
 import { expect, test } from "@playwright/test";
 import corpus from "../src-tauri/crates/yijing/data/zh-CN/64gua.json" with { type: "json" };
 import trigrams from "../src-tauri/crates/yijing/data/zh-CN/xian-tian-8gua.json" with { type: "json" };
+import traditionalCorpus from "../src-tauri/crates/yijing/data/zh-Hant/64gua.json" with { type: "json" };
+import traditionalTrigrams from "../src-tauri/crates/yijing/data/zh-Hant/xian-tian-8gua.json" with { type: "json" };
+import englishCorpus from "../src-tauri/crates/yijing/data/en/64gua.json" with { type: "json" };
+import englishTrigrams from "../src-tauri/crates/yijing/data/en/xian-tian-8gua.json" with { type: "json" };
 
-function fixture(pattern: string) {
-  const ordinal = corpus.findIndex((entry) => entry.id === pattern) + 1;
-  const gua = corpus[ordinal - 1];
+test.use({ locale: "zh-CN" });
+
+function fixture(
+  pattern: string,
+  entries: Omit<(typeof corpus)[number], "symbol">[] = corpus,
+  diagrams = trigrams,
+) {
+  const ordinal = entries.findIndex((entry) => entry.id === pattern) + 1;
+  const gua = entries[ordinal - 1];
   const passage = (position: number) => ({
     text: gua.yao_ci[position],
     image: gua.xiao_xiang[position],
@@ -17,8 +27,8 @@ function fixture(pattern: string) {
     judgment: gua.gua_ci,
     commentary: gua.tuan_ci,
     image: gua.da_xiang,
-    upper: trigrams.find(({ id }) => id === pattern.slice(3)),
-    lower: trigrams.find(({ id }) => id === pattern.slice(0, 3)),
+    upper: diagrams.find(({ id }) => id === pattern.slice(3)),
+    lower: diagrams.find(({ id }) => id === pattern.slice(0, 3)),
     lines: [...pattern].map((bit, position) => ({ yang: bit === "1", passage: passage(position) })),
     extra: gua.yao_ci.length === 7 ? passage(6) : null,
   };
@@ -90,6 +100,86 @@ test("renders every text layer and flips the displayed bottom and top lines", as
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(
     await page.evaluate(() => window.innerWidth),
   );
+});
+
+test.describe("reading language", () => {
+  test.use({ locale: "zh-TW" });
+
+  test("uses the system language and preserves the current hexagram when switching", async ({ page }) => {
+    await page.addInitScript(({ traditional, simplified, english }) => {
+      let failFirstEnglishRead = true;
+      Object.defineProperty(window, "__TAURI_INTERNALS__", {
+        value: {
+          invoke: async (command: string, args: { locale: string; pattern?: string; position?: number }) => {
+            if (command === "draw_hexagram") {
+              if (args.locale === "zh-Hant") return traditional.qian;
+              if (args.locale === "en") return english.qian;
+            }
+            if (command === "flip_line" && args.locale === "zh-Hant" && args.pattern === traditional.qian.pattern && args.position === 1) {
+              return traditional.tongRen;
+            }
+            if (command === "read_hexagram" && args.pattern === traditional.tongRen.pattern) {
+              if (args.locale === "zh-CN") return simplified.tongRen;
+              if (args.locale === "en") {
+                if (failFirstEnglishRead) {
+                  failFirstEnglishRead = false;
+                  throw new Error("First language change failed");
+                }
+                return english.tongRen;
+              }
+            }
+            throw new Error("Unexpected IPC call");
+          },
+        },
+      });
+    }, {
+      traditional: {
+        qian: fixture("111111", traditionalCorpus, traditionalTrigrams),
+        tongRen: fixture("101111", traditionalCorpus, traditionalTrigrams),
+      },
+      simplified: { tongRen: fixture("101111") },
+      english: {
+        qian: fixture("111111", englishCorpus, englishTrigrams),
+        tongRen: fixture("101111", englishCorpus, englishTrigrams),
+      },
+    });
+
+    await page.goto("/");
+    const language = page.getByRole("combobox");
+    const title = page.getByRole("heading", { level: 1 });
+    const root = page.locator("html");
+    await expect(root).toHaveAttribute("lang", "zh-Hant");
+    await expect(page).toHaveTitle("I Ching");
+    await expect(title).toHaveText("乾");
+    await expect(page.getByRole("region", { name: "卦文" })).toContainText("萬物資始");
+    await page.getByRole("button", { name: "二爻，陽爻，切換為陰爻" }).click();
+    await expect(title).toHaveText("同人");
+
+    await language.selectOption("zh-CN");
+    await expect(root).toHaveAttribute("lang", "zh-CN");
+    await expect(page.getByRole("banner").getByText("I Ching", { exact: true })).toBeVisible();
+    await expect(page.getByRole("region", { name: "六爻" }).locator(".active")).toContainText("六二");
+    await language.selectOption("en");
+    await expect(page.getByRole("alert")).toBeVisible();
+    await expect(language).toHaveValue("zh-CN");
+
+    await language.selectOption("en");
+    await expect(title).toHaveText("Tóng rén");
+    await expect(root).toHaveAttribute("lang", "en");
+    await expect(page.getByRole("alert")).toHaveCount(0);
+    await expect(page.getByRole("region", { name: "Six lines" }).locator(".active")).toContainText(
+      fixture("101111", englishCorpus, englishTrigrams).lines[1].passage.text,
+    );
+    await expect(page.getByText("James Legge · The Yî King (1882)")).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(
+      await page.evaluate(() => window.innerWidth),
+    );
+
+    await page.reload();
+    await expect(language).toHaveValue("en");
+    await expect(page).toHaveTitle("I Ching");
+    await expect(title).toHaveText("Qián");
+  });
 });
 
 test("can retry a failed initial draw", async ({ page }) => {

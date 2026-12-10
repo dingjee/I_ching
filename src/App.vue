@@ -1,40 +1,55 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from "vue";
-import { copy, locale } from "./i18n";
-import { drawHexagram, flipLine, type Hexagram } from "./yijing";
+import { computed, onMounted, ref, watchEffect } from "vue";
+import { isLocale, languages, preferredLocale, rememberLocale, translations } from "./i18n";
+import { drawHexagram, flipLine, readHexagram, type Hexagram } from "./yijing";
+
+const locale = ref(preferredLocale());
+const copy = computed(() => translations[locale.value]);
+const ordinal = computed(() => new Intl.NumberFormat(locale.value, { minimumIntegerDigits: 2 }));
+
+watchEffect(() => {
+  document.documentElement.lang = locale.value;
+});
 
 const hexagram = ref<Hexagram>();
 const activeLine = ref<number>();
 const pending = ref(false);
 const failed = ref(false);
 const announcement = ref("");
-const ordinal = new Intl.NumberFormat(locale, { minimumIntegerDigits: 2 });
 const displayLines = computed(() =>
   hexagram.value?.lines.map((line, position) => ({ ...line, position })).reverse() ?? [],
 );
 
-async function update(position?: number) {
+async function update(position?: number, nextLocale = locale.value) {
   if (pending.value) return;
 
   const current = hexagram.value;
+  const switching = nextLocale !== locale.value;
   pending.value = true;
   failed.value = false;
 
   try {
-    if (position === undefined || !current) {
-      const next = await drawHexagram(current?.pattern);
-      hexagram.value = next;
-      activeLine.value = undefined;
-      announcement.value = copy.drawn(next.name);
-    } else {
-      const next = await flipLine(current.pattern, position);
+    if (current && position !== undefined) {
+      const next = await flipLine(nextLocale, current.pattern, position);
       hexagram.value = next;
       activeLine.value = position;
-      announcement.value = copy.changed(
+      announcement.value = copy.value.changed(
         next.name,
-        copy.linePositions[position],
-        next.lines[position].yang ? copy.yang : copy.yin,
+        copy.value.linePositions[position],
+        next.lines[position].yang ? copy.value.yang : copy.value.yin,
       );
+    } else {
+      const next = switching && current
+        ? await readHexagram(nextLocale, current.pattern)
+        : await drawHexagram(nextLocale, current?.pattern);
+      if (switching) {
+        locale.value = nextLocale;
+        rememberLocale(nextLocale);
+      } else {
+        activeLine.value = undefined;
+      }
+      hexagram.value = next;
+      announcement.value = copy.value.drawn(next.name);
     }
   } catch (error) {
     console.error(error);
@@ -42,6 +57,15 @@ async function update(position?: number) {
   } finally {
     pending.value = false;
   }
+}
+
+async function changeLocale(event: Event) {
+  const select = event.target as HTMLSelectElement;
+  const requested = select.value;
+  if (isLocale(requested) && requested !== locale.value) {
+    await update(undefined, requested);
+  }
+  select.value = locale.value;
 }
 
 onMounted(() => update());
@@ -54,12 +78,25 @@ onMounted(() => update());
         <span class="brand-mark" aria-hidden="true">
           <i></i><i></i><i></i><i></i><i></i><i></i>
         </span>
-        <span>{{ copy.title }}</span>
+        <span>I Ching</span>
       </div>
-      <button class="draw-button" type="button" :aria-disabled="pending" @click="update()">
-        <span class="draw-icon" aria-hidden="true">↻</span>
-        {{ failed && !hexagram ? copy.retry : copy.draw }}
-      </button>
+      <div class="masthead-actions">
+        <select
+          class="language-select"
+          :aria-label="copy.language"
+          :aria-disabled="pending"
+          :value="locale"
+          @change="changeLocale"
+        >
+          <option v-for="language in languages" :key="language.locale" :value="language.locale" :lang="language.locale">
+            {{ language.label }}
+          </option>
+        </select>
+        <button class="draw-button" type="button" :aria-disabled="pending" @click="update()">
+          <span class="draw-icon" aria-hidden="true">↻</span>
+          {{ failed && !hexagram ? copy.retry : copy.draw }}
+        </button>
+      </div>
     </div>
   </header>
 
@@ -131,6 +168,7 @@ onMounted(() => update());
             </div>
           </dl>
         </section>
+        <p class="edition">{{ copy.source }}</p>
       </article>
     </div>
   </main>

@@ -5,6 +5,10 @@ use std::sync::LazyLock;
 pub enum Locale {
     #[serde(rename = "zh-CN")]
     SimplifiedChinese,
+    #[serde(rename = "zh-Hant")]
+    TraditionalChinese,
+    #[serde(rename = "en")]
+    English,
 }
 
 #[derive(Deserialize)]
@@ -38,10 +42,26 @@ static ZH_CN: LazyLock<Corpus> = LazyLock::new(|| Corpus {
         .expect("invalid simplified Chinese trigram data"),
 });
 
+static ZH_HANT: LazyLock<Corpus> = LazyLock::new(|| Corpus {
+    hexagrams: serde_json::from_str(include_str!("../data/zh-Hant/64gua.json"))
+        .expect("invalid traditional Chinese hexagram data"),
+    trigrams: serde_json::from_str(include_str!("../data/zh-Hant/xian-tian-8gua.json"))
+        .expect("invalid traditional Chinese trigram data"),
+});
+
+static EN: LazyLock<Corpus> = LazyLock::new(|| Corpus {
+    hexagrams: serde_json::from_str(include_str!("../data/en/64gua.json"))
+        .expect("invalid English hexagram data"),
+    trigrams: serde_json::from_str(include_str!("../data/en/xian-tian-8gua.json"))
+        .expect("invalid English trigram data"),
+});
+
 impl Locale {
     fn corpus(self) -> &'static Corpus {
         match self {
             Self::SimplifiedChinese => &ZH_CN,
+            Self::TraditionalChinese => &ZH_HANT,
+            Self::English => &EN,
         }
     }
 }
@@ -113,6 +133,11 @@ impl Corpus {
     }
 }
 
+pub fn read(locale: Locale, pattern: &str) -> Result<Hexagram<'static>, &'static str> {
+    let corpus = locale.corpus();
+    Ok(corpus.hexagram(corpus.index_of(pattern)?))
+}
+
 pub fn draw(locale: Locale, current: Option<&str>) -> Result<Hexagram<'static>, &'static str> {
     let corpus = locale.corpus();
     let count = corpus.hexagrams.len();
@@ -153,33 +178,43 @@ mod tests {
 
     #[test]
     fn corpus_covers_every_pattern_and_matches_each_yao() {
-        let corpus = LOCALE.corpus();
-        let mut patterns = HashSet::new();
-        assert_eq!(corpus.hexagrams.len(), 64);
-        assert_eq!(corpus.trigrams.len(), 8);
-
-        for (index, entry) in corpus.hexagrams.iter().enumerate() {
-            assert_eq!(entry.id.len(), 6);
-            assert!(patterns.insert(&entry.id));
-            assert!(!entry.name.is_empty());
-            assert!(!entry.gua_ci.is_empty());
-            assert!(!entry.tuan_ci.is_empty());
-            assert!(!entry.da_xiang.is_empty());
-            let has_extra = matches!(entry.id.as_str(), "111111" | "000000");
-            assert_eq!(entry.yao_ci.len(), 6 + usize::from(has_extra));
-            assert_eq!(entry.xiao_xiang.len(), entry.yao_ci.len());
-            assert!(entry.xiao_xiang.iter().all(|text| !text.trim().is_empty()));
-
-            let gua = corpus.hexagram(index);
-            assert_eq!(gua.extra.is_some(), has_extra);
-            for (bit, line) in entry.id.bytes().zip(gua.lines) {
-                let number = match bit {
-                    b'1' => '九',
-                    b'0' => '六',
-                    _ => panic!("invalid bit in {}", entry.id),
-                };
-                assert!(line.passage.text.chars().take(2).any(|c| c == number));
+        for locale in [LOCALE, Locale::TraditionalChinese, Locale::English] {
+            let corpus = locale.corpus();
+            let mut patterns = HashSet::new();
+            assert_eq!(corpus.hexagrams.len(), 64);
+            assert_eq!(corpus.trigrams.len(), 8);
+            for trigram in &corpus.trigrams {
+                assert!(!trigram.name.trim().is_empty());
+                assert!(!trigram.alias.trim().is_empty());
             }
+
+            for (index, entry) in corpus.hexagrams.iter().enumerate() {
+                assert_eq!(entry.id, LOCALE.corpus().hexagrams[index].id);
+                assert_eq!(entry.id.len(), 6);
+                assert!(patterns.insert(&entry.id));
+                for text in [&entry.name, &entry.gua_ci, &entry.tuan_ci, &entry.da_xiang] {
+                    assert!(!text.trim().is_empty());
+                }
+
+                let has_extra = matches!(entry.id.as_str(), "111111" | "000000");
+                assert_eq!(entry.yao_ci.len(), 6 + usize::from(has_extra));
+                assert_eq!(entry.xiao_xiang.len(), entry.yao_ci.len());
+                assert!(entry.yao_ci.iter().all(|text| !text.trim().is_empty()));
+                assert!(entry.xiao_xiang.iter().all(|text| !text.trim().is_empty()));
+
+                let gua = read(locale, &entry.id).unwrap();
+                assert_eq!(gua.ordinal, index + 1);
+                assert_eq!(gua.extra.is_some(), has_extra);
+                for (bit, line) in entry.id.bytes().zip(gua.lines) {
+                    assert!(matches!(bit, b'1' | b'0'));
+                    assert_eq!(line.yang, bit == b'1');
+                    if !matches!(locale, Locale::English) {
+                        let number = if line.yang { '九' } else { '六' };
+                        assert!(line.passage.text.chars().take(2).any(|c| c == number));
+                    }
+                }
+            }
+            assert!(read(locale, "999999").is_err());
         }
     }
 

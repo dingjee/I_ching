@@ -1,6 +1,6 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "读易经",
+  "productName": "I Ching",
   "version": "0.1.0",
   "identifier": "io.github.dingjee.iching",
   "build": {
@@ -13,7 +13,7 @@
     "windows": [
       {
         "label": "main",
-        "title": "读易经",
+        "title": "I Ching",
         "width": 1120,
         "height": 800,
         "minWidth": 360,
